@@ -24,7 +24,7 @@ builds:
       - arm64
 
 archives:
-  - format: tar.gz
+  - formats: [tar.gz]
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
 
 checksum:
@@ -57,20 +57,32 @@ nfpms:
       - src: ./LICENSE
         dst: /usr/share/licenses/pane-patrol/LICENSE
 
-# Homebrew tap
-brews:
-  - repository:
+# Homebrew tap (cask; `brews` is deprecated, see
+# https://goreleaser.com/deprecations/#brews). Casks with a `binary` artifact
+# install on both macOS and Linux. Existing formula users are moved over by
+# tap_migrations.json in timvw/homebrew-tap.
+homebrew_casks:
+  - name: pane-patrol
+    repository:
       owner: timvw
       name: homebrew-tap
       token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
-    directory: Formula
     homepage: https://github.com/timvw/pane-patrol
     description: ZFC-compliant terminal pane monitor for AI coding agents
-    license: MIT
-    install: |
-      bin.install "pane-patrol"
-    test: |
-      assert_match "pane-patrol version", shell_output("#{bin}/pane-patrol version")
+    binaries:
+      - pane-patrol
+    hooks:
+      post:
+        # The binary is not signed/notarized: drop the quarantine attribute
+        # Homebrew sets on cask downloads so macOS Gatekeeper does not block it.
+        # {{ "{{staged_path}}" }} renders as Homebrew's {{staged_path}} install-step token.
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr",
+                args:           ["-dr", "com.apple.quarantine", "{{ "{{staged_path}}" }}/pane-patrol"],
+                writable_paths: ["pane-patrol"],
+                writable_base:  :staged_path
+          end
 
 # AUR package
 aurs:
